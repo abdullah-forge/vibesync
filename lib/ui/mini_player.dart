@@ -62,7 +62,7 @@ class MiniPlayer extends ConsumerWidget {
                       onTap: () => np.paused ? player.resume() : player.pause(),
                     ),
                     if (np.queue.length > 1)
-                      IconTap(icon: Icons.fast_forward_rounded, size: 28, label: 'Next song', onTap: player.next)
+                      IconTap(icon: Icons.skip_next_rounded, size: 30, label: 'Next song', onTap: player.next)
                     else
                       IconTap(icon: Icons.close_rounded, size: 22, label: 'Stop', color: C.muted, onTap: player.stop),
                   ],

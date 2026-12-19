@@ -149,7 +149,7 @@ class NowPlayingScreen extends ConsumerWidget {
                                   onTap: np.queue.length > 1 ? player.toggleShuffle : null,
                                 ),
                                 IconTap(
-                                  icon: Icons.fast_rewind_rounded,
+                                  icon: Icons.skip_previous_rounded,
                                   size: 42,
                                   box: 60,
                                   color: _ink,
@@ -165,7 +165,7 @@ class NowPlayingScreen extends ConsumerWidget {
                                   onTap: () => np.paused ? player.resume() : player.pause(),
                                 ),
                                 IconTap(
-                                  icon: Icons.fast_forward_rounded,
+                                  icon: Icons.skip_next_rounded,
                                   size: 42,
                                   box: 60,
                                   color: np.index < np.queue.length - 1 || np.shuffle || np.repeat == Repeat.all
