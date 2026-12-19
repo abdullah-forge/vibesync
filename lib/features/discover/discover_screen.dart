@@ -32,6 +32,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
   String? _genre;
   Timer? _debounce;
   String _remote = ''; // what Apple's search is asked, after a pause in typing
+  late final _trendingQueue = _albumQueue([for (final id in kTrending) album(id)]);
 
   @override
   void initState() {
@@ -157,7 +158,8 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
       ..._inBattles()
     else ...[
       const SectionHead('Trending this week'),
-      for (var i = 0; i < kTrending.length; i++) ...[_AlbumRow(album: album(kTrending[i]), rank: i + 1)],
+      for (var i = 0; i < kTrending.length; i++)
+        ...[_AlbumRow(album: album(kTrending[i]), rank: i + 1, queue: _trendingQueue)],
     ],
     _freeSection('Trending full songs', ref.watch(audiusTrendingProvider), 6),
     if (jamendoOn) _freeSection('Free indie this week', ref.watch(jamendoPopularProvider), 6),
@@ -255,7 +257,13 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SectionHead(title == 'songs' ? 'Songs' : 'Albums'),
-                CardGrid(minCardWidth: 520, children: [for (final t in list.take(max)) _TrackRow(track: t)]),
+                CardGrid(
+                  minCardWidth: 520,
+                  children: [
+                    for (final t in list.take(max))
+                      _TrackRow(track: t, queue: [for (final x in list.take(max)) if (x.preview != null) Song(x.toSide())]),
+                  ],
+                ),
               ],
             ),
     );
@@ -295,7 +303,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
         ...remote,
         if (albums.isNotEmpty) ...[
           const SectionHead('In VibeSync'),
-          CardGrid(minCardWidth: 520, children: [for (final a in albums) _AlbumRow(album: a)]),
+          CardGrid(minCardWidth: 520, children: [for (final a in albums) _AlbumRow(album: a, queue: _albumQueue(albums))]),
         ],
       ];
     }
@@ -320,7 +328,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
     return [
       if (albums.isNotEmpty) ...[
         SectionHead('Albums', meta: '${albums.length}'),
-        CardGrid(minCardWidth: 520, children: [for (final a in albums) _AlbumRow(album: a)]),
+        CardGrid(minCardWidth: 520, children: [for (final a in albums) _AlbumRow(album: a, queue: _albumQueue(albums))]),
       ],
       if (artists.isNotEmpty) ...[
         SectionHead('Artists', meta: '${artists.length}'),
@@ -350,14 +358,24 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
 
 // ------------------------------------------------------------------ rows
 
+/// The previews of [albums] in list order, so playing one row plays on through the rest.
+List<Song> _albumQueue(Iterable<Album> albums) => [
+  for (final a in albums)
+    if (a.preview != null) Song.loose(a.preview!, title: a.title, artist: a.artist, art: a.art),
+];
+
 class _AlbumRow extends ConsumerWidget {
-  const _AlbumRow({required this.album, this.rank});
+  const _AlbumRow({required this.album, this.rank, this.queue});
   final Album album;
   final int? rank;
+
+  /// The albums listed with this one; playing the row plays on through them.
+  final List<Song>? queue;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final saved = ref.watch(savedProvider.select((s) => s.contains(album.id)));
+    final preview = album.preview;
     return Pressable(
       dim: true,
       onTap: () => showAlbumSheet(context, album),
@@ -392,7 +410,15 @@ class _AlbumRow extends ConsumerWidget {
                 ],
               ),
             ),
-            PreviewButton(url: album.preview, size: 34, title: album.title, artist: album.artist, art: album.art),
+            PreviewButton(
+              url: preview,
+              size: 34,
+              title: album.title,
+              artist: album.artist,
+              art: album.art,
+              song: preview == null ? null : Song.loose(preview, title: album.title, artist: album.artist, art: album.art),
+              queue: queue,
+            ),
             Pressable(
               haptic: true,
               onTap: () => ref.read(savedProvider.notifier).toggle(album.id),
@@ -530,8 +556,11 @@ Future<void> showAlbumSheet(BuildContext context, Album a) => showModalBottomShe
 // ------------------------------------------------------------------ Apple search results
 
 class _TrackRow extends StatelessWidget {
-  const _TrackRow({required this.track});
+  const _TrackRow({required this.track, this.queue});
   final Track track;
+
+  /// The songs listed with this one; playing the row plays on through them.
+  final List<Song>? queue;
 
   @override
   Widget build(BuildContext context) {
@@ -575,6 +604,7 @@ class _TrackRow extends StatelessWidget {
                 artist: t.artist,
                 art: side.art,
                 song: Song(side),
+                queue: queue,
               ),
             ],
           ],
