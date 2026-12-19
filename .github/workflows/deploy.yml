@@ -1,0 +1,106 @@
+name: Test and deploy
+
+# Every push and pull request is analysed and tested. A push to main also goes live on Cloudflare Pages.
+# Needs two repository secrets: CLOUDFLARE_API_TOKEN (template "Edit Cloudflare Pages") and CLOUDFLARE_ACCOUNT_ID.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # A deploy that already started must finish, so only cancel runs that are not on main.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  FLUTTER_VERSION: "3.47.7"
+  PAGES_PROJECT: vibesyncapp
+  SITE_URL: https://vibesyncapp.pages.dev
+
+jobs:
+  app:
+    name: Analyse, test, build web
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      # Same flags as the manual build: --csp keeps the page free of eval, as web/_headers expects.
+      - run: flutter build web --release --csp --no-web-resources-cdn --dart-define-from-file=env.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: build/web
+          retention-days: 3
+
+  sql:
+    name: Database security tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Run every supabase/tests/*_test.sql suite
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: postgres
+          PGBIN: /usr/bin
+        run: python3 supabase/tests/run.py
+
+  deploy:
+    name: Deploy to Cloudflare Pages
+    needs: [app, sql]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+          path: build/web
+      # A Pages deploy replaces the whole site, and the APKs are not in git (built by hand with the
+      # release key). Copy the ones that are live now, or this deploy would delete the download links.
+      - name: Keep the APKs that are live now
+        run: |
+          for f in VibeSync.apk VibeSync-older-phones.apk; do
+            curl -fsSL --retry 3 -o "build/web/$f" "$SITE_URL/$f"
+            size=$(stat -c%s "build/web/$f")
+            # A missing file comes back as the 2 KB index.html with status 200, so check the size.
+            if [ "$size" -lt 5000000 ]; then echo "$f is only $size bytes, refusing to deploy"; exit 1; fi
+            echo "$f kept ($size bytes)"
+          done
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy build/web --project-name=${{ env.PAGES_PROJECT }} --branch=main
+      - name: Check the live site serves the new app
+        run: |
+          size=$(curl -fsSL --retry 5 --retry-delay 5 -o /dev/null -w '%{size_download}' "$SITE_URL/main.dart.js")
+          echo "main.dart.js is $size bytes"
+          # The wrong-folder tell-tale: the app script missing means the 2 KB index.html came back.
+          [ "$size" -gt 1000000 ]

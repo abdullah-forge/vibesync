@@ -1,0 +1,100 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vibesync/data/free_music.dart';
+import 'package:vibesync/data/links.dart';
+import 'package:vibesync/data/models.dart';
+
+Map<String, dynamic> audiusRow({
+  String id = '0dm5kK6',
+  String title = 'Talha Anjum - Desperation | Prod. by UMAIR (Official Audio)\r\n',
+  String user = 'Talha Anjum',
+  int duration = 258,
+  bool streamable = true,
+  bool gated = false,
+}) =>
+    {
+      'id': id,
+      'title': title,
+      'duration': duration,
+      'is_streamable': streamable,
+      'is_stream_gated': gated,
+      'artwork': {'480x480': 'https://val014.open-audio-validator.com/content/QmQhvHHQn6PDWkm4qyRn6L6gC6rvztVtR5fUrhzBuJqQWb/480x480.jpg'},
+      'user': {'name': user, 'is_verified': false},
+    };
+
+void main() {
+  group('titles', () {
+    test('the uploader name and production notes are trimmed off', () {
+      expect(cleanTitle('Talha Anjum - Desperation | Prod. by UMAIR (Official Audio)\r\n', 'Talha Anjum'), 'Desperation');
+      expect(cleanTitle('Maand (Lyrics)', 'Someone'), 'Maand');
+      expect(cleanTitle('   ', 'X'), '');
+    });
+  });
+
+  group('Audius', () {
+    test('a streamable track becomes a full song with a gateway cover', () {
+      final t = audiusTrack(audiusRow())!;
+      expect((t.title, t.artist, t.seconds), ('Desperation', 'Talha Anjum', 258));
+      expect(t.art, 'https://creatornode.audius.co/content/QmQhvHHQn6PDWkm4qyRn6L6gC6rvztVtR5fUrhzBuJqQWb/480x480.jpg');
+      expect(t.streamUrl, 'https://api.audius.co/v1/tracks/0dm5kK6/stream?app_name=VibeSync');
+    });
+
+    test('paid, hidden, tiny or broken tracks are left out', () {
+      expect(audiusTrack(audiusRow(gated: true)), isNull);
+      expect(audiusTrack(audiusRow(streamable: false)), isNull);
+      expect(audiusTrack(audiusRow(duration: 12)), isNull);
+      expect(audiusTrack(audiusRow(id: '../x')), isNull);
+      expect(audiusTrack({'id': 'abc'}), isNull);
+    });
+
+    test('a battle side keeps the full song through a save and load', () {
+      final side = audiusTrack(audiusRow())!.toSide();
+      final back = Side.fromJson(side.toJson());
+      expect((back.src, back.sid), ('audius', '0dm5kK6'));
+      expect(back.fullUrl, 'https://api.audius.co/v1/tracks/0dm5kK6/stream?app_name=VibeSync');
+      expect(back.playUrl, back.fullUrl);
+      expect(back.art.url, side.art.url);
+    });
+  });
+
+  group('Jamendo', () {
+    test('a track row keeps its licence for the credit', () {
+      final t = jamendoTrack({
+        'id': '1532771',
+        'name': 'Indie Song',
+        'artist_name': 'Some Band',
+        'duration': 201,
+        'image': 'https://usercontent.jamendo.com/?type=album&id=123&width=300',
+        'license_ccurl': 'http://creativecommons.org/licenses/by-nc-nd/3.0/',
+      })!;
+      expect(t.streamUrl, 'https://prod-1.storage.jamendo.com/?trackid=1532771&format=mp32');
+      expect(t.art, isNotNull);
+      expect(t.license, contains('creativecommons'));
+    });
+
+    test('Jamendo stays off without a client id', () {
+      expect(jamendoOn, isFalse);
+    });
+  });
+
+  group('sides from the server', () {
+    test('an unknown source or a bad id is dropped, leaving the preview', () {
+      final s = Side.fromJson({'name': 'A', 'src': 'spotify', 'sid': 'abc'});
+      expect((s.src, s.sid, s.fullUrl), (null, null, null));
+      final t = Side.fromJson({'name': 'A', 'src': 'audius', 'sid': '../../etc'});
+      expect(t.fullUrl, isNull);
+    });
+
+    test('covers are accepted only from the three known hosts', () {
+      expect(coverArtOrNull('https://creatornode.audius.co/content/QmAbc/480x480.jpg'), isNotNull);
+      expect(coverArtOrNull('https://evil.example/x.jpg'), isNull);
+      expect(coverArtOrNull('https://usercontent.jamendo.com/?type=album&id=1'), isNotNull);
+    });
+  });
+
+  test('the same song uploaded again under the same name shows once', () {
+    final a = audiusTrack(audiusRow(id: 'aaa1'))!;
+    final b = audiusTrack(audiusRow(id: 'bbb2'))!;
+    final c = audiusTrack(audiusRow(id: 'ccc3', title: 'Talha Anjum - Open Letter'))!;
+    expect(dedupeTracks([a, b, c]).map((t) => t.id), ['aaa1', 'ccc3']);
+  });
+}

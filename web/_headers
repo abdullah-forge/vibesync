@@ -1,0 +1,19 @@
+# Security headers for Cloudflare Pages (this file is copied into the build as is).
+# Build with: flutter build web --release --csp --no-web-resources-cdn
+# so no script comes from another site and the page needs no eval.
+#
+# img-src, media-src and connect-src stay open to any https host on purpose: Audius streams
+# from many independently run servers, and covers come from several image hosts. Scripts,
+# frames, forms and plugins are locked to this site, which is what stops injected code.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https: wss://*.supabase.co; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()
+  Cross-Origin-Opener-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000
+
+/*.apk
+  Content-Type: application/vnd.android.package-archive
+  Content-Disposition: attachment

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's purple 0x7C5CFF with a soft diagonal. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:angle="315"
+        android:startColor="#FF8E73FF"
+        android:endColor="#FF6646F2" />
+</shape>

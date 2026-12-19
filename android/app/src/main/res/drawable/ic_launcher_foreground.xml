@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The four-bar mark, sized to stay inside the adaptive icon safe circle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M37.50,56.20 H37.50 A3.52,3.52 0 0 1 41.02,59.72 V72.48 A3.52,3.52 0 0 1 37.50,76.00 H37.50 A3.52,3.52 0 0 1 33.98,72.48 V59.72 A3.52,3.52 0 0 1 37.50,56.20 Z M48.50,36.40 H48.50 A3.52,3.52 0 0 1 52.02,39.92 V72.48 A3.52,3.52 0 0 1 48.50,76.00 H48.50 A3.52,3.52 0 0 1 44.98,72.48 V39.92 A3.52,3.52 0 0 1 48.50,36.40 Z M59.50,48.72 H59.50 A3.52,3.52 0 0 1 63.02,52.24 V72.48 A3.52,3.52 0 0 1 59.50,76.00 H59.50 A3.52,3.52 0 0 1 55.98,72.48 V52.24 A3.52,3.52 0 0 1 59.50,48.72 Z M70.50,32.00 H70.50 A3.52,3.52 0 0 1 74.02,35.52 V72.48 A3.52,3.52 0 0 1 70.50,76.00 H70.50 A3.52,3.52 0 0 1 66.98,72.48 V35.52 A3.52,3.52 0 0 1 70.50,32.00 Z" />
+</vector>
