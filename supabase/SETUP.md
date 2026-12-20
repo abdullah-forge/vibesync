@@ -263,6 +263,13 @@ and can change it from **You**. It is self-declared. The app never asks for loca
   bandwidth. A battle stores only the Audius id, so playing it costs no search at all.
 - **Jamendo (optional):** free Creative Commons indie music. Make a free client id at devportal.jamendo.com
   and put it in `JAMENDO_CLIENT_ID`. Phone app only: Jamendo's API does not allow browser calls.
+- **Internet Archive:** Creative Commons music, found by search (`lib/data/archive_music.dart`). Free, no key,
+  browser calls allowed. A search is one request plus one per hit (at most 10), the slowest answering in a
+  few seconds. Only music collections, only openly licensed, never the non-commercial licences (the app asks
+  for coffee money), and only with a creator to credit. Rows show "CC BY 4.0 · Internet Archive" and link to
+  the item's page. These songs are listen only: they cannot be liked, put in playlists or battled, so no
+  database rule changed. Every failure is "no results". To switch it off without code, put
+  `"ARCHIVE_OFF": "true"` in `env.json` and rebuild.
 - On Audius, many famous songs are uploaded by people who do not own them. The app labels every full song
   with its uploader, and only attaches a full song to an Apple song when the uploader has the artist's name.
 

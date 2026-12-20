@@ -12,7 +12,9 @@ import 'models.dart';
 /// - Audius: an open streaming network; artists upload their own songs. Works on phones and the web.
 /// - Jamendo: Creative Commons music from independent artists. Needs a free client id
 ///   (JAMENDO_CLIENT_ID), and its API refuses browser calls, so it is on for the phone app only.
-enum FreeSource { audius, jamendo }
+/// - Internet Archive: music its uploaders released under Creative Commons (see archive_music.dart).
+///   Listen only: its file names are not ids the database could rebuild a link from.
+enum FreeSource { audius, jamendo, archive }
 
 const _jamendoClientId = String.fromEnvironment('JAMENDO_CLIENT_ID');
 
@@ -29,6 +31,8 @@ class FreeTrack {
     this.art,
     this.verified = false,
     this.license,
+    this.url,
+    this.pageUrl,
   });
 
   final FreeSource source;
@@ -36,20 +40,56 @@ class FreeTrack {
   final int seconds;
   final String? art; // cover URL
   final bool verified; // Audius checked this artist
-  final String? license; // Jamendo: the Creative Commons licence to credit
+  final String? license; // Jamendo, Internet Archive: the Creative Commons licence link to credit
+  final String? url; // Internet Archive: the file to stream
+  final String? pageUrl; // Internet Archive: the item's page, where the credit and licence are
 
-  String get streamUrl => fullSongUrl(source.name, id)!;
+  String get streamUrl => url ?? fullSongUrl(source.name, id)!;
 
-  String get sourceLabel => source == FreeSource.audius ? 'Audius' : 'Jamendo';
+  String get sourceLabel => switch (source) {
+        FreeSource.audius => 'Audius',
+        FreeSource.jamendo => 'Jamendo',
+        FreeSource.archive => 'Archive',
+      };
+
+  /// "CC BY 4.0", for the credit line under the song.
+  String? get licenseLabel => ccLabel(license);
+
+  /// Audius and Jamendo songs are known to the database, so they can be liked, put in a playlist
+  /// or battled. Internet Archive songs are listen only.
+  bool get savable => source != FreeSource.archive;
 
   /// A battle side that plays this full song.
   Side toSide() {
     final look = ArtSpec.fromId('${source.name}-$id');
-    return Side(_cut(title), _cut(artist), ArtSpec(look.style, look.pal, look.seed, null, art),
-        src: source.name, sid: id);
+    final art = ArtSpec(look.style, look.pal, look.seed, null, this.art);
+    return savable ? Side(_cut(title), _cut(artist), art, src: source.name, sid: id) : Side(_cut(title), _cut(artist), art);
   }
 
   static String _cut(String s) => s.length <= 80 ? s : '${s.substring(0, 79)}…';
+}
+
+final _ccUrl = RegExp(
+  r'^https?://creativecommons\.org/(licenses|publicdomain)/([a-z-]+)(?:/(\d\.\d))?(?:/[a-z]{2,3})?/?$',
+);
+
+/// "CC BY-SA 3.0", "CC0" or "Public domain" for a Creative Commons link, or null for anything else.
+String? ccLabel(String? url) {
+  final m = url == null ? null : _ccUrl.firstMatch(url.trim());
+  if (m == null) return null;
+  final type = m.group(2)!, version = m.group(3);
+  if (m.group(1) == 'publicdomain') {
+    return switch (type) { 'zero' => 'CC0', 'mark' => 'Public domain', _ => null };
+  }
+  if (type == 'publicdomain') return 'Public domain';
+  if (!const {'by', 'by-sa', 'by-nd', 'by-nc', 'by-nc-sa', 'by-nc-nd', 'by-nd-nc'}.contains(type)) return null;
+  return 'CC ${type.toUpperCase()}${version == null ? '' : ' $version'}';
+}
+
+/// Whether the licence forbids commercial use. The app is free, but it asks for coffee money.
+bool ccNonCommercial(String? url) {
+  final m = url == null ? null : _ccUrl.firstMatch(url.trim());
+  return m != null && m.group(2)!.split('-').contains('nc');
 }
 
 /// "Talha Anjum - Desperation | Prod. by UMAIR (Official Audio)" by Talha Anjum becomes "Desperation".

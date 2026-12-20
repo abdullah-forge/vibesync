@@ -15,7 +15,7 @@ import 'models.dart';
 /// can be liked or put in a playlist) and the address actually streamed.
 @immutable
 class Song {
-  Song(this.side, {String? url}) : url = url ?? side.playUrl ?? '';
+  Song(this.side, {String? url, this.credit, this.fullLength = false}) : url = url ?? side.playUrl ?? '';
 
   /// A song known only by its address and labels (a preview in a list, say).
   factory Song.loose(String url, {String title = '', String artist = '', ArtSpec? art}) =>
@@ -24,12 +24,18 @@ class Song {
   final Side side;
   final String url;
 
+  /// Who made it and under which licence, for songs that must be credited (Internet Archive).
+  final String? credit;
+
+  /// A whole song from a source the database does not know, so [side] has no link for it.
+  final bool fullLength;
+
   String get title => side.name;
   String get artist => side.sub;
   ArtSpec get art => side.art;
 
   /// A whole song, not Apple's 30 second preview.
-  bool get full => side.fullUrl != null && url == side.fullUrl;
+  bool get full => fullLength || (side.fullUrl != null && url == side.fullUrl);
 
   /// Whether it can be saved: only songs the database would accept.
   bool get savable => side.playUrl != null && side.playUrl == url;

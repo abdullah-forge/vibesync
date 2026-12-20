@@ -122,6 +122,11 @@ class NowPlayingScreen extends ConsumerWidget {
                                       const SizedBox(height: 3),
                                       Text(np.artist, maxLines: 1, overflow: TextOverflow.ellipsis,
                                           style: T.body(18, color: _soft)),
+                                      if (np.track.credit != null) ...[
+                                        const SizedBox(height: 4),
+                                        Text(np.track.credit!, maxLines: 2, overflow: TextOverflow.ellipsis,
+                                            style: T.body(13, color: _soft)),
+                                      ],
                                     ],
                                   ),
                                 ),
