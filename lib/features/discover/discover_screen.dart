@@ -264,7 +264,10 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                   minCardWidth: 520,
                   children: [
                     for (final t in list.take(max))
-                      _TrackRow(track: t, queue: [for (final x in list.take(max)) if (x.preview != null) Song(x.toSide())]),
+                      _TrackRow(
+                        track: t,
+                        queue: [for (final x in list.take(max)) if (x.preview != null) Song(x.toSide(), seconds: x.seconds)],
+                      ),
                   ],
                 ),
               ],
@@ -607,7 +610,7 @@ class _TrackRow extends StatelessWidget {
                 title: t.title,
                 artist: t.artist,
                 art: side.art,
-                song: Song(side),
+                song: Song(side, seconds: t.seconds),
                 queue: queue,
               ),
             ],

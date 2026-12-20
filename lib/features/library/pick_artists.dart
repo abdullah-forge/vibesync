@@ -26,7 +26,7 @@ Future<List<Song>> starterQueue(List<String> artists, {int each = 4}) async {
       searchMusic(a, albums: false).then(
         (ts) => [
           for (final t in ts)
-            if (t.artist.toLowerCase().contains(a.toLowerCase())) Song(t.toSide()),
+            if (t.artist.toLowerCase().contains(a.toLowerCase())) Song(t.toSide(), seconds: t.seconds),
         ].where((s) => s.url.isNotEmpty).take(each).toList(),
         onError: (_) => <Song>[],
       ),

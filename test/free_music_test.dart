@@ -156,5 +156,67 @@ void main() {
       final forever = audiusTrack(audiusRow(id: 'lf1', title: 'Oasis - Live Forever', user: 'Z', duration: 280))!;
       expect(pickFullSongMatch([forever], 'Live Forever', 'Oasis')?.id, 'lf1');
     });
+
+    // Real Audius hits for popular English songs, with the real length Apple gives for each.
+    FreeTrack up(String id, String title, String user, int seconds) =>
+        audiusTrack(audiusRow(id: id, title: title, user: user, duration: seconds))!;
+
+    test('rejects an upload that is much shorter or longer than the real song', () {
+      final partial = up('b1', 'Believer - Imagine Dragons', 'Moujii Parinda', 92);
+      final hello = up('h1', 'Hello Adele', 'Jupiter Jayne', 164);
+      final love = up('l1', 'Taylor Swift - Love Story', 'Adrian', 137);
+      final african = up('s1', 'Taylor Swift - Shake It Off - (African Version) ft. Alex Boye', 'Student Radio', 238);
+      expect(pickFullSongMatch([partial], 'Believer', 'Imagine Dragons', seconds: 204), isNull);
+      expect(pickFullSongMatch([hello], 'Hello', 'Adele', seconds: 295), isNull);
+      expect(pickFullSongMatch([love], 'Love Story', 'Taylor Swift', seconds: 235), isNull);
+      expect(pickFullSongMatch([african], 'Shake It Off', 'Taylor Swift', seconds: 219), isNull);
+    });
+
+    test('without a known length the old behaviour stays (the length cannot be checked)', () {
+      final partial = up('b1', 'Believer - Imagine Dragons', 'Moujii Parinda', 92);
+      expect(pickFullSongMatch([partial], 'Believer', 'Imagine Dragons')?.id, 'b1');
+    });
+
+    test('rejects a title with many words the song does not have', () {
+      final drums = up('q1', 'Queen Bohemian Rhapsody kikechacin (Bateria) & Chupetas de Boroncafon (2)', 'kikechacin', 349);
+      final stay = up('t1', 'STAY WITH MY TRAGEDIES (Kid Laroi x Panic! at the Disco)', 'noodles', 137);
+      expect(pickFullSongMatch([drums], 'Bohemian Rhapsody', 'Queen', seconds: 354), isNull);
+      expect(pickFullSongMatch([stay], 'Stay', 'The Kid LAROI & Justin Bieber', seconds: 141), isNull);
+    });
+
+    test('still takes the right upload when length and title fit', () {
+      final anti = up('a1', 'Anti-Hero - Taylor Swift', 'Arif Project', 200);
+      final rolling = up('r1', 'Adele - Rolling In The Deep', 'mertpirlo', 234);
+      final humble = up('u1', 'Kendrick Lamar - HUMBLE', 'Brotherswagg', 185);
+      final pasoori = up('p1', 'Coke Studio _ Season 14 _ Pasoori _ Ali Sethi x Shae Gill(MP3_320K)', 'Shiva', 276);
+      expect(pickFullSongMatch([anti], 'Anti-Hero', 'Taylor Swift', seconds: 200)?.id, 'a1');
+      expect(pickFullSongMatch([rolling], 'Rolling in the Deep', 'Adele', seconds: 228)?.id, 'r1');
+      expect(pickFullSongMatch([humble], 'HUMBLE.', 'Kendrick Lamar', seconds: 177)?.id, 'u1');
+      expect(pickFullSongMatch([pasoori], 'Pasoori', 'Ali Sethi & Shae Gill', seconds: 284)?.id, 'p1');
+    });
+
+    test('skips a live tour recording that is only a few seconds longer than the studio song', () {
+      final tour = up('tr1', 'Taylor Swift - You Belong With Me (From The Eras Tour)', 'Adrian', 245);
+      final studio = up('tr2', 'Taylor Swift - You Belong With Me', 'Other', 232);
+      expect(pickFullSongMatch([tour], 'You Belong With Me', 'Taylor Swift', seconds: 231), isNull);
+      expect(pickFullSongMatch([tour, studio], 'You Belong With Me', 'Taylor Swift', seconds: 231)?.id, 'tr2');
+    });
+
+    test('a "(... Version)" label on the Apple title does not stop the match', () {
+      // Real: Apple's first row for "shake it off" is "Shake It Off (Taylor's Version)".
+      final shake = up('s2', '01. Taylor Swift - Shake It Off', 'Destiny7905', 221);
+      expect(
+        pickFullSongMatch([shake], "Shake It Off (Taylor's Version)", 'Taylor Swift', seconds: 219)?.id,
+        's2',
+      );
+      expect(pickFullSongMatch([shake], 'Shake It Off (Radio Version) [feat. X]', 'Taylor Swift', seconds: 219)?.id, 's2');
+    });
+
+    test("the artist's own upload may differ in length a little more, but never be a snippet", () {
+      final own = up('o1', 'Desperation', 'Talha Anjum', 270);
+      final snippet = up('o2', 'Desperation', 'Talha Anjum', 45);
+      expect(pickFullSongMatch([own], 'Desperation', 'Talha Anjum', seconds: 258)?.id, 'o1');
+      expect(pickFullSongMatch([snippet], 'Desperation', 'Talha Anjum', seconds: 258), isNull);
+    });
   });
 }

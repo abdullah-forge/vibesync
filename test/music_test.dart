@@ -28,6 +28,19 @@ void main() {
   });
 
   group('songs from search', () {
+    test("a song keeps how long it lasts (Apple's trackTimeMillis), an album and a missing value do not", () {
+      Track? row(Map<String, dynamic> extra, {required bool album}) => Track.fromJson({
+            album ? 'collectionId' : 'trackId': 5,
+            album ? 'collectionName' : 'trackName': 'Believer',
+            'artistName': 'Imagine Dragons',
+            ...extra,
+          }, album: album);
+      expect(row({'trackTimeMillis': 204000}, album: false)!.seconds, 204);
+      expect(row({}, album: false)!.seconds, isNull);
+      expect(row({'trackTimeMillis': 0}, album: false)!.seconds, isNull);
+      expect(row({'trackTimeMillis': 204000}, album: true)!.seconds, isNull);
+    });
+
     test('a search row becomes a battle side with art, preview and id', () {
       final t = Track.fromJson({
         'trackId': 1617,
