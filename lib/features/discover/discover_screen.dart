@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/config.dart';
 import '../../core/theme.dart';
+import '../../data/archive_music.dart';
 import '../../data/mock.dart';
 import '../../data/free_music.dart';
 import '../../data/models.dart';
@@ -271,6 +273,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
       section('songs', songs, 8),
       _freeSection('Full songs on Audius', ref.watch(audiusSearchProvider(_remote)), 8),
       if (jamendoOn) _freeSection('Free indie on Jamendo', ref.watch(jamendoSearchProvider(_remote)), 6),
+      if (archiveOn) _freeSection('Creative Commons on Internet Archive', ref.watch(archiveSearchProvider(_remote)), 5),
       section('albums', albums, 6),
     ];
   }
@@ -287,7 +290,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                   minCardWidth: 520,
                   children: [
                     for (final t in list.take(max))
-                      FreeTrackRow(track: t, queue: [for (final x in list.take(max)) Song(x.toSide())]),
+                      FreeTrackRow(track: t, queue: [for (final x in list.take(max)) x.toSong()]),
                   ],
                 ),
               ],
@@ -693,7 +696,8 @@ Future<void> showTrackSheet(BuildContext context, Track t) => showModalBottomShe
 
 // ------------------------------------------------------------------ free full songs
 
-/// A full song from Audius or Jamendo: tap play to listen, tap the row to start a battle with it.
+/// A full song from Audius, Jamendo or the Internet Archive: tap play to listen, tap the row to
+/// start a battle with it (not for the Archive: those songs are listen only).
 class FreeTrackRow extends StatelessWidget {
   const FreeTrackRow({super.key, required this.track, this.queue});
   final FreeTrack track;
@@ -705,9 +709,11 @@ class FreeTrackRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = track;
     final side = t.toSide();
+    final song = t.toSong();
+    final page = t.pageUrl;
     return Pressable(
-      dim: true,
-      onTap: () => showCreateBattle(context, preset: side, kind: BattleKind.song),
+      dim: t.savable,
+      onTap: t.savable ? () => showCreateBattle(context, preset: side, kind: BattleKind.song) : null,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: S.pad, vertical: 8),
         child: Row(
@@ -739,10 +745,25 @@ class FreeTrackRow extends StatelessWidget {
                       FullSongTag(source: t.sourceLabel),
                     ],
                   ),
+                  // The credit a Creative Commons licence asks for: who made it, which licence, where from.
+                  if (t.licenseLabel != null) ...[
+                    const SizedBox(height: 3),
+                    Pressable(
+                      onTap: page == null ? null : () => unawaited(launchUrl(Uri.parse(page), mode: LaunchMode.externalApplication)),
+                      child: Text(
+                        '${t.licenseLabel} · ${t.source == FreeSource.archive ? 'Internet Archive' : t.sourceLabel}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: T.body(12.5, color: C.muted).copyWith(
+                          decoration: page == null ? null : TextDecoration.underline,
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
-            LikeButton(song: Song(side), size: 22),
+            if (t.savable) LikeButton(song: song, size: 22),
             PreviewButton(
               url: t.streamUrl,
               size: 38,
@@ -750,7 +771,7 @@ class FreeTrackRow extends StatelessWidget {
               artist: t.artist,
               art: side.art,
               full: true,
-              song: Song(side),
+              song: song,
               queue: queue,
             ),
           ],

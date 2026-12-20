@@ -58,6 +58,7 @@ class PrivacyScreen extends StatelessWidget {
       'Music',
       [
         'Search, 30 second previews and some artwork come from Apple Music. Other covers come from the Cover Art Archive.',
+        'Full songs come from Audius, Jamendo and the Internet Archive (only music its artists released under a Creative Commons licence). Your phone asks those sites directly, so they see your address and what you searched for, as any website would. Each song shows who made it and under which licence.',
         'Coffee money goes to the developer. It is not a registered charity, and the app never touches your money.',
       ],
     ),
