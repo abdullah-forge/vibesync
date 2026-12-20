@@ -446,7 +446,7 @@ class SongRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final playing = ref.watch(playerProvider.select((p) => p != null && p.url == song.url));
+    final playing = ref.watch(playerProvider.select((p) => p != null && p.track.matchesUrl(song.url)));
     return Pressable(
       dim: true,
       onTap: () => ref.read(playerProvider.notifier).toggleSong(song, queue: queue),

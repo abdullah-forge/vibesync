@@ -7,6 +7,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 
 import '../ui/cover_art.dart';
+import 'free_music.dart';
 import 'links.dart';
 import 'local_store.dart';
 import 'models.dart';
@@ -17,9 +18,21 @@ import 'models.dart';
 class Song {
   Song(this.side, {String? url, this.credit, this.fullLength = false}) : url = url ?? side.playUrl ?? '';
 
-  /// A song known only by its address and labels (a preview in a list, say).
-  factory Song.loose(String url, {String title = '', String artist = '', ArtSpec? art}) =>
-      Song(Side(title, artist, art ?? ArtSpec.fromId(url), preview: applePreviewOrNull(url)), url: url);
+  /// A song known only by its address and labels (a preview or free stream in a list).
+  factory Song.loose(String url, {String title = '', String artist = '', ArtSpec? art}) {
+    final free = fullSourceFromUrl(url);
+    return Song(
+      Side(
+        title,
+        artist,
+        art ?? ArtSpec.fromId(url),
+        preview: free == null ? applePreviewOrNull(url) : null,
+        src: free?.src,
+        sid: free?.sid,
+      ),
+      url: url,
+    );
+  }
 
   final Side side;
   final String url;
@@ -36,6 +49,9 @@ class Song {
 
   /// A whole song, not Apple's 30 second preview.
   bool get full => fullLength || (side.fullUrl != null && url == side.fullUrl);
+
+  /// True when [u] points at this song (including the Apple preview before it was upgraded).
+  bool matchesUrl(String u) => url == u || (side.preview != null && side.preview == u);
 
   /// Whether it can be saved: only songs the database would accept.
   bool get savable => side.playUrl != null && side.playUrl == url;
@@ -66,6 +82,17 @@ class Song {
 
   @override
   int get hashCode => url.hashCode;
+}
+
+/// [t], an Apple preview, with the full song [full] from Audius or Jamendo attached. When someone
+/// else uploaded it, the full player says who, since Audius uploads are not always the artist's own.
+@visibleForTesting
+Song withFullSong(Song t, FreeTrack full) {
+  final same = full.artist.trim().toLowerCase() == t.artist.trim().toLowerCase();
+  return Song(
+    t.side.withFull(full.source.name, full.id),
+    credit: same ? null : 'Full song uploaded by ${full.artist} on ${full.sourceLabel}',
+  );
 }
 
 enum Repeat { off, all, one }
@@ -149,6 +176,8 @@ class MusicPlayer extends Notifier<NowPlaying?> {
   AudioPlayer? _player;
   final _subs = <StreamSubscription<Object?>>[];
   Timer? _save;
+  var _playToken = 0;
+  final _resolving = <String>{};
 
   @override
   NowPlaying? build() {
@@ -172,6 +201,7 @@ class MusicPlayer extends Notifier<NowPlaying?> {
       state = s.copyWith(index: i);
       ref.read(recentSongsProvider.notifier).add(s.queue[i]);
       _remember();
+      unawaited(_upgradeCurrentIfPreview());
     }));
     _subs.add(p.playerStateStream.listen((ps) {
       final s = state;
@@ -213,26 +243,119 @@ class MusicPlayer extends Notifier<NowPlaying?> {
 
   bool isPlaying(String? url) {
     final s = state;
-    return url != null && s != null && s.url == url && !s.paused;
+    return url != null && s != null && s.track.matchesUrl(url) && !s.paused;
+  }
+
+  Song _withCachedFull(Song t) {
+    if (t.full || t.title.isEmpty || t.artist.isEmpty) return t;
+    final hit = cachedFullSong(t.title, t.artist);
+    return hit == null ? t : withFullSong(t, hit);
+  }
+
+  Future<void> _setQueueSources(
+    List<Song> queue, {
+    required int index,
+    required Duration at,
+    required bool shuffle,
+    required Repeat repeat,
+  }) async {
+    await _p.setAudioSources(
+      [for (final x in queue) AudioSource.uri(Uri.parse(x.url), tag: x._media)],
+      initialIndex: index,
+      initialPosition: at,
+    );
+    if (repeat != Repeat.off) {
+      await _p.setLoopMode(switch (repeat) {
+        Repeat.off => LoopMode.off,
+        Repeat.all => LoopMode.all,
+        Repeat.one => LoopMode.one,
+      });
+    }
+    if (shuffle) {
+      await _p.setShuffleModeEnabled(true);
+    }
+  }
+
+  /// If the current song is only a 30 second Apple preview, looks for a full upload on Audius
+  /// and swaps it in without losing position. Falls back cleanly to the preview on any error.
+  Future<void> _upgradeCurrentIfPreview() async {
+    final s = state;
+    if (s == null) return;
+    final idx = s.index;
+    final t = s.track;
+    if (t.full || t.title.isEmpty || t.artist.isEmpty) return;
+    final key = '${t.title}|${t.artist}';
+    if (!_resolving.add(key)) return;
+    final token = _playToken;
+    try {
+      final full = await findFullSong(t.title, t.artist);
+      if (full == null) return;
+      final now = state;
+      if (now == null || _playToken != token || now.index != idx || now.track.url != t.url) return;
+      final upgraded = withFullSong(t, full);
+      final oldQueue = now.queue;
+      final newQueue = [...oldQueue]..[idx] = upgraded;
+      final pos = position;
+      final wasPaused = now.paused;
+      state = now.copyWith(queue: newQueue);
+      try {
+        await _setQueueSources(newQueue, index: idx, at: pos, shuffle: now.shuffle, repeat: now.repeat);
+        if (!wasPaused) unawaited(_p.play());
+        _remember();
+      } catch (_) {
+        final fallback = state;
+        if (fallback != null && _playToken == token && fallback.index == idx) {
+          state = fallback.copyWith(queue: oldQueue);
+          try {
+            await _setQueueSources(oldQueue, index: idx, at: pos, shuffle: fallback.shuffle, repeat: fallback.repeat);
+            if (!wasPaused) unawaited(_p.play());
+          } catch (_) {}
+        }
+      }
+    } finally {
+      _resolving.remove(key);
+    }
   }
 
   /// Plays [tracks] from [start], replacing whatever was queued.
   Future<void> playList(List<Song> tracks, {int start = 0, Duration at = Duration.zero}) async {
-    final list = tracks.where((t) => t.url.isNotEmpty).toList();
+    final list = [for (final t in tracks) if (t.url.isNotEmpty) _withCachedFull(t)];
     if (list.isEmpty) return;
     final i = start.clamp(0, list.length - 1);
     final keep = state;
+    final token = ++_playToken;
     state = NowPlaying(queue: list, index: i, shuffle: keep?.shuffle ?? false, repeat: keep?.repeat ?? Repeat.off);
     ref.read(recentSongsProvider.notifier).add(list[i]);
     try {
-      await _p.setAudioSources(
-        [for (final t in list) AudioSource.uri(Uri.parse(t.url), tag: t._media)],
-        initialIndex: i,
-        initialPosition: at,
+      await _setQueueSources(
+        list,
+        index: i,
+        at: at,
+        shuffle: keep?.shuffle ?? false,
+        repeat: keep?.repeat ?? Repeat.off,
       );
       unawaited(_p.play());
       _remember();
+      if (_playToken == token) unawaited(_upgradeCurrentIfPreview());
     } catch (_) {
+      // If a cached full song failed to stream, fall back to its Apple preview when it has one.
+      final orig = tracks.where((t) => t.url.isNotEmpty).toList();
+      if (identical(state?.queue, list) && list[i].url != orig[i].url) {
+        final retry = [...list]..[i] = orig[i];
+        state = state!.copyWith(queue: retry);
+        try {
+          await _setQueueSources(
+            retry,
+            index: i,
+            at: at,
+            shuffle: keep?.shuffle ?? false,
+            repeat: keep?.repeat ?? Repeat.off,
+          );
+          unawaited(_p.play());
+          _remember();
+          return;
+        } catch (_) {}
+      }
       if (identical(state?.queue, list)) state = null;
     }
   }
@@ -244,12 +367,12 @@ class MusicPlayer extends Notifier<NowPlaying?> {
   /// Plays [t], with [queue] (which holds [t]) lined up after it.
   Future<void> toggleSong(Song t, {List<Song>? queue}) async {
     final now = state;
-    if (now != null && now.url == t.url) {
+    if (now != null && now.track.matchesUrl(t.url)) {
       if (now.paused) return resume();
       return now.full || now.queue.length > 1 ? pause() : stop();
     }
     final q = queue ?? [t];
-    final at = q.indexOf(t);
+    final at = q.indexWhere((x) => x.matchesUrl(t.url));
     return at < 0 ? playList([t]) : playList(q, start: at);
   }
 
@@ -353,6 +476,7 @@ class MusicPlayer extends Notifier<NowPlaying?> {
   }
 
   Future<void> stop() async {
+    _playToken++;
     if (state == null) return;
     state = null;
     ref.read(prefsProvider).remove(_resumeKey);

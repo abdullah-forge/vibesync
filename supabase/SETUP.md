@@ -271,7 +271,11 @@ and can change it from **You**. It is self-declared. The app never asks for loca
   database rule changed. Every failure is "no results". To switch it off without code, put
   `"ARCHIVE_OFF": "true"` in `env.json` and rebuild.
 - On Audius, many famous songs are uploaded by people who do not own them. The app labels every full song
-  with its uploader, and only attaches a full song to an Apple song when the uploader has the artist's name.
+  with its uploader. When an Apple song plays, the app swaps in a full Audius upload of it while the clip plays
+  (`findFullSong`, `pickFullSongMatch` in `free_music.dart`): the artist's own upload first, else a full-length
+  upload whose title and uploader match, never a remix, cover, beat or short clip. The full player says "Full song
+  uploaded by ..." when the uploader is not the artist. To go back to artist-only matching, drop the second loop
+  of `pickFullSongMatch`.
 
 ## Rules the database enforces (safety)
 

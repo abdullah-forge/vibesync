@@ -47,4 +47,14 @@ String? fullSongUrl(String? src, String? id) {
   };
 }
 
+final _audiusStream = RegExp(r'^https://api\.audius\.co/v1/tracks/([A-Za-z0-9]{1,24})/stream\?app_name=VibeSync$');
+final _jamendoStream = RegExp(r'^https://prod-1\.storage\.jamendo\.com/\?trackid=([A-Za-z0-9]{1,24})&format=mp32$');
+
+/// Extracts `(src, sid)` from a full-song URL built by [fullSongUrl], or null.
+({String src, String sid})? fullSourceFromUrl(String url) {
+  if (_audiusStream.firstMatch(url) case final m?) return (src: 'audius', sid: m.group(1)!);
+  if (_jamendoStream.firstMatch(url) case final m?) return (src: 'jamendo', sid: m.group(1)!);
+  return null;
+}
+
 bool validSourceId(Object? v) => v is String && _sourceId.hasMatch(v);

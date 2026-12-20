@@ -37,7 +37,7 @@ class PreviewButton extends ConsumerWidget {
     final u = url;
     if (u == null) return const SizedBox.shrink();
     final now = ref.watch(playerProvider);
-    final playing = now != null && now.url == u && !now.paused;
+    final playing = now != null && now.track.matchesUrl(u) && !now.paused;
     final lit = playing || full;
     return Semantics(
       button: true,
