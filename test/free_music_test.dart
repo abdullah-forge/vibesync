@@ -195,6 +195,16 @@ void main() {
       expect(pickFullSongMatch([pasoori], 'Pasoori', 'Ali Sethi & Shae Gill', seconds: 284)?.id, 'p1');
     });
 
+    test('a "(... Version)" label on the Apple title does not stop the match', () {
+      // Real: Apple's first row for "shake it off" is "Shake It Off (Taylor's Version)".
+      final shake = up('s2', '01. Taylor Swift - Shake It Off', 'Destiny7905', 221);
+      expect(
+        pickFullSongMatch([shake], "Shake It Off (Taylor's Version)", 'Taylor Swift', seconds: 219)?.id,
+        's2',
+      );
+      expect(pickFullSongMatch([shake], 'Shake It Off (Radio Version) [feat. X]', 'Taylor Swift', seconds: 219)?.id, 's2');
+    });
+
     test("the artist's own upload may differ in length a little more, but never be a snippet", () {
       final own = up('o1', 'Desperation', 'Talha Anjum', 270);
       final snippet = up('o2', 'Desperation', 'Talha Anjum', 45);

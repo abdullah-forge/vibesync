@@ -188,8 +188,10 @@ const _skipWords = {
 };
 const _skipPhrases = ['sped up', 'type beat'];
 
+// A bracket that only labels the release: "(feat. X)", "(Deluxe)", and any "(... Version)" such as
+// "(Taylor's Version)" or "(Radio Version)", which would otherwise leave extra words in the song's name.
 final _extraTitleTag = RegExp(
-  r'\s*[\(\[](feat\.?|ft\.?|from\b|single|remaster|deluxe|bonus|version|edit|mp3)[^\)\]]*[\)\]]',
+  r'\s*[\(\[](?:(?:feat\.?|ft\.?|from\b|single|remaster|deluxe|bonus|version|edit|mp3)|[^\)\]]*\bversion\b)[^\)\]]*[\)\]]',
   caseSensitive: false,
 );
 
