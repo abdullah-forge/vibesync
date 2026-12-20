@@ -262,7 +262,13 @@ and can change it from **You**. It is self-declared. The app never asks for loca
   Audius contact you. Audio streams straight from Audius to the phone, so it never touches your Supabase
   bandwidth. A battle stores only the Audius id, so playing it costs no search at all.
 - **Jamendo (optional):** free Creative Commons indie music. Make a free client id at devportal.jamendo.com
-  and put it in `JAMENDO_CLIENT_ID`. Phone app only: Jamendo's API does not allow browser calls.
+  and put it in `JAMENDO_CLIENT_ID` (it is a public identifier, like the Supabase publishable key; never put the
+  client secret anywhere). Works on phones and the web (its API answers browsers). Jamendo's API terms
+  (devportal.jamendo.com/api_terms_of_use) allow **non-commercial use only**, and count any money the app takes,
+  donations included, as commercial: so the source switches itself off as soon as any `DONATE_*` value is set.
+  To take payments you would need a licence from licensing@jamendo.com. The terms also ask that every song
+  credits its creators and Jamendo and links to its page there: rows show the licence and link to the track page,
+  and the full player links to it for Jamendo songs.
 - **Internet Archive:** Creative Commons music, found by search (`lib/data/archive_music.dart`). Free, no key,
   browser calls allowed. A search is one request plus one per hit (at most 10), the slowest answering in a
   few seconds. Only music collections, only openly licensed, never the non-commercial licences (the app asks

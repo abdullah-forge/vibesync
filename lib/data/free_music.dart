@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
+import '../core/config.dart';
 import '../ui/cover_art.dart';
 import 'links.dart';
 import 'models.dart';
@@ -11,14 +12,22 @@ import 'models.dart';
 /// Full-length music that is free to stream in an app:
 /// - Audius: an open streaming network; artists upload their own songs. Works on phones and the web.
 /// - Jamendo: Creative Commons music from independent artists. Needs a free client id
-///   (JAMENDO_CLIENT_ID), and its API refuses browser calls, so it is on for the phone app only.
+///   (JAMENDO_CLIENT_ID). Works on phones and the web. Its API terms allow non-commercial use only,
+///   so it switches itself off once a way to pay is configured (see [jamendoOn]).
 /// - Internet Archive: music its uploaders released under Creative Commons (see archive_music.dart).
 ///   Listen only: its file names are not ids the database could rebuild a link from.
 enum FreeSource { audius, jamendo, archive }
 
 const _jamendoClientId = String.fromEnvironment('JAMENDO_CLIENT_ID');
 
-bool get jamendoOn => _jamendoClientId.isNotEmpty && !kIsWeb;
+/// Jamendo's terms count any money an app takes (donations included) as commercial use, which
+/// needs a licence from them. So the source runs only with a client id and while no coffee
+/// payment details are set. Add DONATE_* to env.json and it goes off by itself.
+@visibleForTesting
+bool jamendoEnabled({required String clientId, required bool donationsConfigured}) =>
+    clientId.isNotEmpty && !donationsConfigured;
+
+bool get jamendoOn => jamendoEnabled(clientId: _jamendoClientId, donationsConfigured: Config.donateConfigured);
 
 @immutable
 class FreeTrack {
@@ -42,7 +51,7 @@ class FreeTrack {
   final bool verified; // Audius checked this artist
   final String? license; // Jamendo, Internet Archive: the Creative Commons licence link to credit
   final String? url; // Internet Archive: the file to stream
-  final String? pageUrl; // Internet Archive: the item's page, where the credit and licence are
+  final String? pageUrl; // Internet Archive, Jamendo: the track's own page, which the credit links to
 
   String get streamUrl => url ?? fullSongUrl(source.name, id)!;
 
@@ -287,6 +296,7 @@ FreeTrack? jamendoTrack(Map<String, dynamic> t) {
     seconds: (t['duration'] as num?)?.toInt() ?? 0,
     art: coverArtOrNull(t['image']),
     license: t['license_ccurl'] as String?,
+    pageUrl: 'https://www.jamendo.com/track/$id', // Jamendo's terms ask for a link from every song
   );
 }
 

@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme.dart';
 import '../../data/player.dart';
@@ -127,6 +130,17 @@ class NowPlayingScreen extends ConsumerWidget {
                                         const SizedBox(height: 4),
                                         Text(np.track.credit!, maxLines: 2, overflow: TextOverflow.ellipsis,
                                             style: T.body(13, color: _soft)),
+                                      ],
+                                      // Jamendo's terms ask for a link from every song to its page there.
+                                      if (np.track.side.src == 'jamendo' && np.track.side.sid != null) ...[
+                                        const SizedBox(height: 4),
+                                        Pressable(
+                                          onTap: () => unawaited(launchUrl(
+                                              Uri.https('www.jamendo.com', '/track/${np.track.side.sid}'),
+                                              mode: LaunchMode.externalApplication)),
+                                          child: Text('Music from Jamendo · open the track page ›',
+                                              style: T.body(13, color: _soft).copyWith(decoration: TextDecoration.underline)),
+                                        ),
                                       ],
                                       if (!np.full) ...[
                                         const SizedBox(height: 6),
