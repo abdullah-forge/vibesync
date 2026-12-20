@@ -756,12 +756,13 @@ class FreeTrackRow extends StatelessWidget {
                     ],
                   ),
                   // The credit a Creative Commons licence asks for: who made it, which licence, where from.
-                  if (t.licenseLabel != null) ...[
+                  if (t.licenseLabel != null || page != null) ...[
                     const SizedBox(height: 3),
                     Pressable(
                       onTap: page == null ? null : () => unawaited(launchUrl(Uri.parse(page), mode: LaunchMode.externalApplication)),
                       child: Text(
-                        '${t.licenseLabel} · ${t.source == FreeSource.archive ? 'Internet Archive' : t.sourceLabel}',
+                        [if (t.licenseLabel != null) t.licenseLabel!, t.source == FreeSource.archive ? 'Internet Archive' : t.sourceLabel]
+                            .join(' · '),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: T.body(12.5, color: C.muted).copyWith(
