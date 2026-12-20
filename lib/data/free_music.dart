@@ -215,11 +215,27 @@ String _cacheKey(String title, String artist) => '${_norm(title)}|${_norm(artist
 /// A cached full song match from an earlier lookup, if any.
 FreeTrack? cachedFullSong(String title, String artist) => _fullSongCache[_cacheKey(title, artist)];
 
-/// Picks the best full-length Audius match for [title] by [artist].
-/// Prefers the artist's own upload; falls back to full-length community uploads
-/// matching both song title and artist while skipping remixes, covers and beats.
+/// Words a re-upload adds to a title without changing the song.
+const _noiseWords = {
+  'official', 'audio', 'video', 'lyrics', 'lyric', 'hd', 'hq', 'full', 'song', 'music', 'mp3', 'kbps',
+  'version', 'remastered', 'remaster', 'explicit', 'clean', 'single', 'album',
+};
+final _bitrateWord = RegExp(r'^(\d{3}k?(bps)?|\d{5,})$'); // 128, 320k, or a long id some rips end with
+
+/// Whether an upload [seconds] long can be the whole song when Apple says it lasts [real] seconds:
+/// within [slack] of it (a longer intro, a fade), so never a snippet, a partial upload or an extended mix.
+bool _lengthFits(int seconds, int? real, {double slack = 0.06, int atLeast = 12}) {
+  if (real == null || real <= 0) return true;
+  final scaled = (real * slack).round();
+  return (seconds - real).abs() <= (scaled < atLeast ? atLeast : scaled);
+}
+
+/// Picks the best full-length Audius match for [title] by [artist], whose real length Apple gives as
+/// [seconds]. Prefers the artist's own upload; falls back to full-length community uploads matching both
+/// song title and artist, of about the right length and without much else in the title, while skipping
+/// remixes, covers and beats.
 @visibleForTesting
-FreeTrack? pickFullSongMatch(List<FreeTrack> found, String title, String artist) {
+FreeTrack? pickFullSongMatch(List<FreeTrack> found, String title, String artist, {int? seconds}) {
   final lead = artist.split(RegExp(r'\s*(,|&| x | feat\.?| ft\.?)\s*', caseSensitive: false)).first;
   final want = _norm(lead);
   final cleaned = _stripTitle(title, lead);
@@ -227,7 +243,12 @@ FreeTrack? pickFullSongMatch(List<FreeTrack> found, String title, String artist)
   if (want.length < 3 || song.length < 2) return null;
 
   for (final t in found) {
-    if (_norm(t.artist) == want && _norm(t.title).startsWith(song)) return t;
+    if (_norm(t.artist) == want &&
+        _norm(t.title).startsWith(song) &&
+        t.seconds >= 60 &&
+        _lengthFits(t.seconds, seconds, slack: 0.25, atLeast: 20)) {
+      return t;
+    }
   }
 
   final wantTokens = _keyWords(lead);
@@ -235,15 +256,19 @@ FreeTrack? pickFullSongMatch(List<FreeTrack> found, String title, String artist)
   if (wantTokens.isEmpty || songTokens.isEmpty) return null;
   final reqLower = title.toLowerCase();
   final reqWords = _words(title).toSet();
+  final known = {..._words(cleaned), ..._words(artist), ..._stopWords, ..._noiseWords};
 
   FreeTrack? best;
   var bestScore = -1;
   for (final t in found) {
-    if (t.seconds < 60) continue;
+    if (t.seconds < 60 || !_lengthFits(t.seconds, seconds)) continue;
     final candLower = t.title.toLowerCase();
     final candTitleWords = _words(t.title).toSet();
     if (_skipWords.any((w) => candTitleWords.contains(w) && !reqWords.contains(w))) continue;
     if (_skipPhrases.any((p) => candLower.contains(p) && !reqLower.contains(p))) continue;
+    // A title with many words the song does not have is another song, a mix or somebody's own take
+    // ("Queen Bohemian Rhapsody ... (Bateria) & ...", "STAY WITH MY TRAGEDIES (Kid Laroi x ...)").
+    if (candTitleWords.where((w) => !known.contains(w) && !_bitrateWord.hasMatch(w)).length > 4) continue;
 
     final hay = {...candTitleWords, ..._words(t.artist)};
     if (!songTokens.every(hay.contains) || !wantTokens.every(hay.contains)) continue;
@@ -260,8 +285,9 @@ FreeTrack? pickFullSongMatch(List<FreeTrack> found, String title, String artist)
   return best;
 }
 
-/// Finds a full-length upload of a song on Audius, preferring the artist's own upload.
-Future<FreeTrack?> findFullSong(String title, String artist) async {
+/// Finds a full-length upload of a song on Audius, preferring the artist's own upload. [seconds] is the
+/// song's real length (Apple's `trackTimeMillis`): an upload that is much shorter or longer is not it.
+Future<FreeTrack?> findFullSong(String title, String artist, {int? seconds}) async {
   final key = _cacheKey(title, artist);
   if (_fullSongCache.containsKey(key)) return _fullSongCache[key];
 
@@ -270,7 +296,7 @@ Future<FreeTrack?> findFullSong(String title, String artist) async {
   if (_norm(lead).length < 3 || _norm(cleaned).length < 2) return null;
   try {
     final found = await audiusSearch('$cleaned $lead');
-    final match = pickFullSongMatch(found, title, artist);
+    final match = pickFullSongMatch(found, title, artist, seconds: seconds);
     _fullSongCache[key] = match;
     return match;
   } catch (_) {

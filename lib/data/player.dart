@@ -16,7 +16,7 @@ import 'models.dart';
 /// can be liked or put in a playlist) and the address actually streamed.
 @immutable
 class Song {
-  Song(this.side, {String? url, this.credit, this.fullLength = false}) : url = url ?? side.playUrl ?? '';
+  Song(this.side, {String? url, this.credit, this.fullLength = false, this.seconds}) : url = url ?? side.playUrl ?? '';
 
   /// A song known only by its address and labels (a preview or free stream in a list).
   factory Song.loose(String url, {String title = '', String artist = '', ArtSpec? art}) {
@@ -42,6 +42,10 @@ class Song {
 
   /// A whole song from a source the database does not know, so [side] has no link for it.
   final bool fullLength;
+
+  /// How long the whole song lasts, when Apple said so: a clip stands in for it, and a full upload
+  /// must be about this long to replace it.
+  final int? seconds;
 
   String get title => side.name;
   String get artist => side.sub;
@@ -288,7 +292,7 @@ class MusicPlayer extends Notifier<NowPlaying?> {
     if (!_resolving.add(key)) return;
     final token = _playToken;
     try {
-      final full = await findFullSong(t.title, t.artist);
+      final full = await findFullSong(t.title, t.artist, seconds: t.seconds);
       if (full == null) return;
       final now = state;
       if (now == null || _playToken != token || now.index != idx || now.track.url != t.url) return;

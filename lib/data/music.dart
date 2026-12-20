@@ -20,6 +20,7 @@ class Track {
     this.art,
     this.preview,
     this.year,
+    this.seconds,
   });
 
   final int id;
@@ -28,6 +29,7 @@ class Track {
   final String? art; // Apple artwork, already sized for covers
   final String? preview; // 30 seconds, songs only; albums look theirs up on demand
   final int? year;
+  final int? seconds; // songs only: how long the whole song is, to tell a full upload from a partial one
 
   static Track? fromJson(Map<String, dynamic> j, {required bool album}) {
     final id = (album ? j['collectionId'] : j['trackId']) as num?;
@@ -36,6 +38,7 @@ class Track {
     if (id == null || title == null || artist == null) return null;
     final art100 = appleArtOrNull(j['artworkUrl100']);
     final date = j['releaseDate'] as String?;
+    final ms = (j['trackTimeMillis'] as num?)?.toInt();
     return Track(
       id: id.toInt(),
       title: title,
@@ -44,6 +47,7 @@ class Track {
       art: art100 == null ? null : appleArtAt(art100, 600),
       preview: album ? null : applePreviewOrNull(j['previewUrl']),
       year: date == null || date.length < 4 ? null : int.tryParse(date.substring(0, 4)),
+      seconds: album || ms == null || ms <= 0 ? null : ms ~/ 1000,
     );
   }
 

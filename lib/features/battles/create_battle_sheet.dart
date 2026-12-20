@@ -138,7 +138,7 @@ class _CreateBattleSheetState extends ConsumerState<_CreateBattleSheet> {
 
   /// If the artist put this song on Audius themselves, the battle plays it in full.
   Future<void> _attachFullSong(Track t) async {
-    final full = await findFullSong(t.title, t.artist);
+    final full = await findFullSong(t.title, t.artist, seconds: t.seconds);
     if (full == null || !mounted) return;
     final i = _sides.indexWhere((x) => x?.itunes == t.id);
     if (i < 0) return;
