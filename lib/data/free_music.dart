@@ -185,6 +185,8 @@ const _skipWords = {
   'mash', 'vs', 'versus', 'medley', 'tribute', 'live', 'acoustic', 'mix',
   // Real hit: "Rezz x The Weeknd - Someone Else x Blinding Lights (Edit)".
   'edit', 'rework', 'rmx', 'remake',
+  // Real hit: "You Belong With Me (From The Eras Tour)" is a live recording, 14 seconds longer.
+  'tour', 'concert',
 };
 const _skipPhrases = ['sped up', 'type beat'];
 

@@ -195,6 +195,13 @@ void main() {
       expect(pickFullSongMatch([pasoori], 'Pasoori', 'Ali Sethi & Shae Gill', seconds: 284)?.id, 'p1');
     });
 
+    test('skips a live tour recording that is only a few seconds longer than the studio song', () {
+      final tour = up('tr1', 'Taylor Swift - You Belong With Me (From The Eras Tour)', 'Adrian', 245);
+      final studio = up('tr2', 'Taylor Swift - You Belong With Me', 'Other', 232);
+      expect(pickFullSongMatch([tour], 'You Belong With Me', 'Taylor Swift', seconds: 231), isNull);
+      expect(pickFullSongMatch([tour, studio], 'You Belong With Me', 'Taylor Swift', seconds: 231)?.id, 'tr2');
+    });
+
     test('a "(... Version)" label on the Apple title does not stop the match', () {
       // Real: Apple's first row for "shake it off" is "Shake It Off (Taylor's Version)".
       final shake = up('s2', '01. Taylor Swift - Shake It Off', 'Destiny7905', 221);
