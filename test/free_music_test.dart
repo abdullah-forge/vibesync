@@ -142,6 +142,16 @@ void main() {
       expect(pickFullSongMatch([mashup, live, studio], 'Blinding Lights', 'The Weeknd')?.id, 'std1');
     });
 
+    test('skips an "(Edit)" that blends in another artist, a real hit for Blinding Lights', () {
+      final edit = audiusTrack(audiusRow(
+        id: 'edt1',
+        title: 'Rezz x The Weeknd - Someone Else x Blinding Lights (Edit)',
+        user: 'HaveBlue',
+        duration: 260,
+      ))!;
+      expect(pickFullSongMatch([edit], 'Blinding Lights', 'The Weeknd'), isNull);
+    });
+
     test('a word the song itself contains is not a reason to skip it', () {
       final forever = audiusTrack(audiusRow(id: 'lf1', title: 'Oasis - Live Forever', user: 'Z', duration: 280))!;
       expect(pickFullSongMatch([forever], 'Live Forever', 'Oasis')?.id, 'lf1');

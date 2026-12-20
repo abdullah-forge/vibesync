@@ -174,6 +174,8 @@ const _skipWords = {
   'teaser', 'preview', 'beat', 'beats', 'spedup', 'speedup',
   // "Mash-Up" splits into two words; "The Weeknd vs A-Ha" is two songs; the rest are not the studio song.
   'mash', 'vs', 'versus', 'medley', 'tribute', 'live', 'acoustic', 'mix',
+  // Real hit: "Rezz x The Weeknd - Someone Else x Blinding Lights (Edit)".
+  'edit', 'rework', 'rmx', 'remake',
 };
 const _skipPhrases = ['sped up', 'type beat'];
 
