@@ -6,6 +6,7 @@ import '../../data/player.dart';
 import '../../ui/bits.dart';
 import '../../ui/cover_art.dart';
 import '../../ui/cover_tint.dart';
+import '../../ui/full_song_sheet.dart';
 import '../../ui/mini_player.dart' show IconTap;
 import '../library/library_ui.dart';
 
@@ -126,6 +127,15 @@ class NowPlayingScreen extends ConsumerWidget {
                                         const SizedBox(height: 4),
                                         Text(np.track.credit!, maxLines: 2, overflow: TextOverflow.ellipsis,
                                             style: T.body(13, color: _soft)),
+                                      ],
+                                      if (!np.full) ...[
+                                        const SizedBox(height: 6),
+                                        Pressable(
+                                          onTap: () => showFullSongSheet(context, title: np.title, artist: np.artist),
+                                          child: Text('Hear the full song ›',
+                                              style: T.body(14, color: _ink, w: FontWeight.w700)
+                                                  .copyWith(decoration: TextDecoration.underline)),
+                                        ),
                                       ],
                                     ],
                                   ),

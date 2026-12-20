@@ -15,6 +15,7 @@ import '../../data/player.dart';
 import '../../data/providers.dart';
 import '../../ui/bits.dart';
 import '../../ui/cover_art.dart';
+import '../../ui/full_song_sheet.dart';
 import '../../ui/preview_button.dart';
 import '../../ui/responsive.dart';
 import '../battles/battle_widgets.dart';
@@ -620,12 +621,13 @@ class _TrackRow extends StatelessWidget {
 /// A song or album from search: listen, then start a battle with it.
 Future<void> showTrackSheet(BuildContext context, Track t) => showModalBottomSheet<void>(
   context: context,
+  isScrollControlled: true, // the default cut at 9/16 of the screen hides the last button in a short window
   backgroundColor: C.surface,
   shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(12))),
   builder: (sheetContext) {
     final side = t.toSide();
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(S.pad, 10, S.pad, 18),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -684,6 +686,14 @@ Future<void> showTrackSheet(BuildContext context, Track t) => showModalBottomShe
                 Navigator.of(sheetContext).pop();
                 showCreateBattle(context, preset: side, kind: t.isAlbum ? BattleKind.album : BattleKind.song);
               },
+            ),
+            const SizedBox(height: 10),
+            Btn(
+              'Hear the full song',
+              primary: false,
+              expand: true,
+              haptic: true,
+              onTap: () => showFullSongSheet(sheetContext, title: t.title, artist: t.artist),
             ),
             const SizedBox(height: 10),
             Text('Preview and artwork from Apple Music.', style: T.body(12, color: C.faint)),
