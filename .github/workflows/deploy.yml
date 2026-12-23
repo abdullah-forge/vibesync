@@ -36,6 +36,8 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+      # The real audio player in a real browser: VM tests cannot hear that the wrong song is playing.
+      - run: flutter test --platform chrome test/web_player_test.dart
       # Same flags as the manual build: --csp keeps the page free of eval, as web/_headers expects.
       - run: flutter build web --release --csp --no-web-resources-cdn --dart-define-from-file=env.json
       - uses: actions/upload-artifact@v4

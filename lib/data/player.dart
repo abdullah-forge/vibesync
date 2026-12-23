@@ -267,7 +267,7 @@ class MusicPlayer extends Notifier<NowPlaying?> {
       [for (final x in queue) AudioSource.uri(Uri.parse(x.url), tag: x._media)],
       initialIndex: index,
       initialPosition: at,
-    );
+    ).timeout(const Duration(seconds: 15)); // a dead server never fails by itself, it just stays silent
     if (repeat != Repeat.off) {
       await _p.setLoopMode(switch (repeat) {
         Repeat.off => LoopMode.off,
@@ -360,7 +360,10 @@ class MusicPlayer extends Notifier<NowPlaying?> {
           return;
         } catch (_) {}
       }
-      if (identical(state?.queue, list)) state = null;
+      if (identical(state?.queue, list)) {
+        state = null;
+        unawaited(_p.pause()); // so an answer that comes too late does not start by itself
+      }
     }
   }
 

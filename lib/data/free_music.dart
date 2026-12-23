@@ -289,6 +289,20 @@ FreeTrack? pickFullSongMatch(List<FreeTrack> found, String title, String artist,
   return best;
 }
 
+/// Whether the server holding [url] sends anything. Some Audius uploads sit on servers that take the request
+/// and never answer; swapping such a file in would turn a playing clip into silence.
+Future<bool> _answers(String url) async {
+  final client = http.Client();
+  try {
+    final req = http.Request('GET', Uri.parse(url))..headers['Range'] = 'bytes=0-1';
+    return (await client.send(req).timeout(const Duration(seconds: 5))).statusCode < 400;
+  } catch (_) {
+    return false;
+  } finally {
+    client.close();
+  }
+}
+
 /// Finds a full-length upload of a song on Audius, preferring the artist's own upload. [seconds] is the
 /// song's real length (Apple's `trackTimeMillis`): an upload that is much shorter or longer is not it.
 Future<FreeTrack?> findFullSong(String title, String artist, {int? seconds}) async {
@@ -299,10 +313,18 @@ Future<FreeTrack?> findFullSong(String title, String artist, {int? seconds}) asy
   final cleaned = _stripTitle(title, lead);
   if (_norm(lead).length < 3 || _norm(cleaned).length < 2) return null;
   try {
-    final found = await audiusSearch('$cleaned $lead');
-    final match = pickFullSongMatch(found, title, artist, seconds: seconds);
-    _fullSongCache[key] = match;
-    return match;
+    final found = [...await audiusSearch('$cleaned $lead')];
+    // One at a time and three at most: Audius turns away bursts of requests.
+    for (var i = 0; i < 3; i++) {
+      final match = pickFullSongMatch(found, title, artist, seconds: seconds);
+      if (match == null) {
+        if (i == 0) _fullSongCache[key] = null;
+        return null;
+      }
+      if (await _answers(match.streamUrl)) return _fullSongCache[key] = match;
+      found.remove(match);
+    }
+    return null; // not remembered: the servers may be back on the next tap
   } catch (_) {
     // No full song is fine: the preview still plays.
     return null;

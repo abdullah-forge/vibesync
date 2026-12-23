@@ -25,6 +25,15 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  flutter_web_plugins:
+    sdk: flutter
+  just_audio_web: ^0.4.16
+
+# just_audio_web 0.4.16 with one fix: on the web every playlist after the first one was ignored, so the
+# first song's clip kept playing whatever you tapped. Drop this once a fixed version is released.
+dependency_overrides:
+  just_audio_web:
+    path: packages/just_audio_web
 
 flutter:
   uses-material-design: true
