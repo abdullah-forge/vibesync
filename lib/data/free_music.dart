@@ -127,22 +127,103 @@ Future<List<FreeTrack>> audiusTrending() async {
   return [for (final r in rows) ?audiusTrack(r)];
 }
 
-/// The artist's own full upload of a song found on Apple, if they put it on Audius.
-/// Only an upload by an account with the artist's name counts, never somebody else's copy.
-Future<FreeTrack?> findFullSong(String title, String artist) async {
+const _stopWords = {'the', 'a', 'an', 'of', 'and', 'in', 'to', 'on', 'by', 'x', 'feat', 'ft'};
+const _skipWords = {
+  'remix', 'cover', 'slowed', 'reverb', 'nightcore', 'karaoke',
+  'instrumental', 'mashup', 'flip', 'bootleg', 'lofi', '8d',
+  'teaser', 'preview', 'beat', 'beats', 'spedup', 'speedup',
+};
+const _skipPhrases = ['sped up', 'type beat'];
+
+final _extraTitleTag = RegExp(
+  r'\s*[\(\[](feat\.?|ft\.?|from\b|single|remaster|deluxe|bonus|version|edit|mp3)[^\)\]]*[\)\]]',
+  caseSensitive: false,
+);
+
+String _stripTitle(String title, String lead) =>
+    cleanTitle(title, lead).replaceAll(_extraTitleTag, '').trim();
+
+List<String> _words(String s) => s
+    .toLowerCase()
+    .split(RegExp(r'[^a-z0-9]+'))
+    .where((w) => w.isNotEmpty)
+    .toList();
+
+Set<String> _keyWords(String s) {
+  final all = _words(s);
+  final main = all.where((w) => w.length > 1 && !_stopWords.contains(w)).toSet();
+  return main.isNotEmpty ? main : all.toSet();
+}
+
+final _fullSongCache = <String, FreeTrack?>{};
+
+String _cacheKey(String title, String artist) => '${_norm(title)}|${_norm(artist)}';
+
+/// A cached full song match from an earlier lookup, if any.
+FreeTrack? cachedFullSong(String title, String artist) => _fullSongCache[_cacheKey(title, artist)];
+
+/// Picks the best full-length Audius match for [title] by [artist].
+/// Prefers the artist's own upload; falls back to full-length community uploads
+/// matching both song title and artist while skipping remixes, covers and beats.
+@visibleForTesting
+FreeTrack? pickFullSongMatch(List<FreeTrack> found, String title, String artist) {
   final lead = artist.split(RegExp(r'\s*(,|&| x | feat\.?| ft\.?)\s*', caseSensitive: false)).first;
   final want = _norm(lead);
-  final song = _norm(cleanTitle(title, lead));
+  final cleaned = _stripTitle(title, lead);
+  final song = _norm(cleaned);
   if (want.length < 3 || song.length < 2) return null;
-  try {
-    final found = await audiusSearch('$title $lead');
-    for (final t in found) {
-      if (_norm(t.artist) == want && _norm(t.title).startsWith(song)) return t;
+
+  for (final t in found) {
+    if (_norm(t.artist) == want && _norm(t.title).startsWith(song)) return t;
+  }
+
+  final wantTokens = _keyWords(lead);
+  final songTokens = _keyWords(cleaned);
+  if (wantTokens.isEmpty || songTokens.isEmpty) return null;
+  final reqLower = title.toLowerCase();
+  final reqWords = _words(title).toSet();
+
+  FreeTrack? best;
+  var bestScore = -1;
+  for (final t in found) {
+    if (t.seconds < 60) continue;
+    final candLower = t.title.toLowerCase();
+    final candTitleWords = _words(t.title).toSet();
+    if (_skipWords.any((w) => candTitleWords.contains(w) && !reqWords.contains(w))) continue;
+    if (_skipPhrases.any((p) => candLower.contains(p) && !reqLower.contains(p))) continue;
+
+    final hay = {...candTitleWords, ..._words(t.artist)};
+    if (!songTokens.every(hay.contains) || !wantTokens.every(hay.contains)) continue;
+
+    var score = 0;
+    if (t.verified) score += 4;
+    if (_norm(t.title).startsWith(song)) score += 3;
+    if (t.seconds >= 120 && t.seconds <= 480) score += 2;
+    if (score > bestScore) {
+      best = t;
+      bestScore = score;
     }
+  }
+  return best;
+}
+
+/// Finds a full-length upload of a song on Audius, preferring the artist's own upload.
+Future<FreeTrack?> findFullSong(String title, String artist) async {
+  final key = _cacheKey(title, artist);
+  if (_fullSongCache.containsKey(key)) return _fullSongCache[key];
+
+  final lead = artist.split(RegExp(r'\s*(,|&| x | feat\.?| ft\.?)\s*', caseSensitive: false)).first;
+  final cleaned = _stripTitle(title, lead);
+  if (_norm(lead).length < 3 || _norm(cleaned).length < 2) return null;
+  try {
+    final found = await audiusSearch('$cleaned $lead');
+    final match = pickFullSongMatch(found, title, artist);
+    _fullSongCache[key] = match;
+    return match;
   } catch (_) {
     // No full song is fine: the preview still plays.
+    return null;
   }
-  return null;
 }
 
 // ---------------------------------------------------------------- Jamendo

@@ -97,4 +97,35 @@ void main() {
     final c = audiusTrack(audiusRow(id: 'ccc3', title: 'Talha Anjum - Open Letter'))!;
     expect(dedupeTracks([a, b, c]).map((t) => t.id), ['aaa1', 'ccc3']);
   });
+
+  group('full song matching', () {
+    test('extracts Audius and Jamendo ids back from stream URLs', () {
+      expect(fullSourceFromUrl(fullSongUrl('audius', '0dm5kK6')!), (src: 'audius', sid: '0dm5kK6'));
+      expect(fullSourceFromUrl(fullSongUrl('jamendo', '1532771')!), (src: 'jamendo', sid: '1532771'));
+      expect(fullSourceFromUrl('https://evil.example/v1/tracks/abc/stream'), isNull);
+    });
+
+    test('prefers the artist upload over a community upload', () {
+      final community = audiusTrack(audiusRow(id: 'comm1', title: 'Talha Anjum - Desperation', user: 'FanPage'))!;
+      final official = audiusTrack(audiusRow(id: 'off1', title: 'Desperation', user: 'Talha Anjum'))!;
+      expect(pickFullSongMatch([community, official], 'Desperation', 'Talha Anjum')?.id, 'off1');
+    });
+
+    test('matches full community uploads while skipping remixes, covers, beats and short clips', () {
+      final remix = audiusTrack(audiusRow(id: 'rmx1', title: 'The Weeknd - Blinding Lights (Remix)', user: 'DJ'))!;
+      final cover = audiusTrack(audiusRow(id: 'cov1', title: 'The Weeknd - Blinding Lights [COVER]', user: 'S', duration: 200))!;
+      final beat = audiusTrack(audiusRow(id: 'bt1', title: 'Beat Estilo After Hours #theweeknd', user: 'B', duration: 170))!;
+      final pasoori = audiusTrack(audiusRow(
+        id: 'pas1',
+        title: 'Coke Studio _ Season 14 _ Pasoori _ Ali Sethi x Shae Gill(MP3_320K)',
+        user: 'Shiva',
+        duration: 276,
+      ))!;
+      final shortClip = audiusTrack(audiusRow(id: 'shr1', title: 'Pasoori Ali Sethi', user: 'U', duration: 40))!;
+
+      expect(pickFullSongMatch([remix, cover], 'Blinding Lights', 'The Weeknd'), isNull);
+      expect(pickFullSongMatch([beat], 'After Hours', 'The Weeknd'), isNull);
+      expect(pickFullSongMatch([shortClip, pasoori], 'Pasoori', 'Ali Sethi & Shae Gill')?.id, 'pas1');
+    });
+  });
 }
